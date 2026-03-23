@@ -1,0 +1,273 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Users collection - Anyone can read profiles, only owners can write
+    match /users/{userId} {
+      allow read: if true;
+      allow create: if request.auth != null && userId == request.auth.uid;
+      allow update: if request.auth != null && 
+        // Allow admin to update any user
+        request.auth.token.admin == true ||
+        // Allow user to update their own profile
+        (userId == request.auth.uid && 
+         (request.writeFields.size() == 1 && 
+          (request.writeFields[0] == 'following' || 
+           request.writeFields[0] == 'followers' ||
+           request.writeFields[0] == 'bio' ||
+           request.writeFields[0] == 'profileImageUrl' ||
+           request.writeFields[0] == 'username' ||
+           request.writeFields[0] == 'points'))) ||
+        // Allow users to update followers field on other users' profiles (for follow operations)
+        (userId != request.auth.uid && 
+         request.writeFields.size() == 1 && 
+         request.writeFields[0] == 'followers');
+      allow delete: if request.auth != null && 
+        (userId == request.auth.uid || request.auth.token.admin == true);
+      
+      // Saved posts (nested collection under users)
+      match /saved_posts/{postId} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow write: if request.auth != null && 
+          request.auth.uid == userId &&
+          // Prevent moderators from saving posts
+          !get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isModerator;
+      }
+    }
+    
+    // Saved posts (top-level collection for compatibility)
+    match /saved_posts/{userId}/{postId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if request.auth != null && 
+        request.auth.uid == userId &&
+        // Prevent moderators from saving posts
+        !get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isModerator;
+    }
+    
+    // Posts collection - Anyone can read, authenticated users can create/update
+    match /posts/{postId} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update: if request.auth != null && (
+        // Post owner can update any field
+        request.auth.uid == resource.data.userId ||
+        // Any authenticated user can update likeCount, saveCount, commentCount
+        (request.writeFields.size() == 1 && 
+         (request.writeFields[0] == 'likeCount' || 
+          request.writeFields[0] == 'saveCount' || 
+          request.writeFields[0] == 'commentCount'))
+      );
+      allow delete: if request.auth != null && request.auth.uid == resource.data.userId;
+    }
+    
+    // Likes collection - Essential for post engagement
+    match /likes/{likeId} {
+      // Like ID format: userId_postId
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && 
+        likeId == request.auth.uid + '_' + request.resource.data.postId &&
+        // Prevent moderators from liking posts
+        !get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isModerator;
+      allow delete: if request.auth != null && 
+        likeId == request.auth.uid + '_' + resource.data.postId;
+      allow update: if false; // Likes should only be created or deleted
+    }
+    
+    // Comments collection - For post comments
+    match /comments/{commentId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && 
+        request.resource.data.userId == request.auth.uid;
+      allow update: if request.auth != null && 
+        resource.data.userId == request.auth.uid;
+      allow delete: if request.auth != null && 
+        (resource.data.userId == request.auth.uid || request.auth.token.admin == true);
+    }
+    
+    // Comment likes - For comment engagement
+    match /comment_likes/{likeId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && 
+        likeId == request.auth.uid + '_' + request.resource.data.commentId;
+      allow delete: if request.auth != null && 
+        likeId == request.auth.uid + '_' + resource.data.commentId;
+      allow update: if false;
+    }
+    
+    // Follows collection - For user relationships (app uses this)
+    match /follows/{followId} {
+      // Follow ID format: followerId_followingId
+      allow read: if request.auth != null && 
+        (followId.split('_')[0] == request.auth.uid || followId.split('_')[1] == request.auth.uid);
+      allow create: if request.auth != null && 
+        followId == request.auth.uid + '_' + request.resource.data.followingId &&
+        // Prevent following moderators
+        !resource.data.isModerator &&
+        // Prevent moderators from following anyone
+        !get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isModerator;
+      allow delete: if request.auth != null && 
+        followId == request.auth.uid + '_' + resource.resource.followingId;
+      allow update: if false; // Follows should only be created or deleted
+    }
+    
+    // Reports collection - Your specific moderator access
+    match /reports/{reportId} {
+      allow read: if request.auth != null && 
+        (resource.data.reporterId == request.auth.uid || 
+         request.auth.token.admin == true ||
+         request.auth.uid == 'XFBrAaKC7wkumdJ3qv327.0.0.1.64277'); // Your moderator UID
+      allow create: if request.auth != null && 
+        request.resource.data.reporterId == request.auth.uid;
+      allow update: if request.auth != null && 
+        (resource.data.reporterId == request.auth.uid || 
+         request.auth.token.admin == true ||
+         request.auth.uid == 'XFBrAaKC7wkumdJ3qv327.0.0.1.64277'); // Your moderator UID
+      allow delete: if request.auth != null && 
+        (resource.data.reporterId == request.auth.uid || 
+         request.auth.token.admin == true ||
+         request.auth.uid == 'XFBrAaKC7wkumdJ3qv327.0.0.1.64277'); // Your moderator UID
+    }
+    
+    // Blocked users collection - For user blocking
+    match /blocked_users/{blockId} {
+      // Block ID format: blockerId_blockedId
+      allow read: if request.auth != null && 
+        (request.auth.uid == blockId.split('_')[0] || request.auth.uid == blockId.split('_')[1]);
+      allow create: if request.auth != null && 
+        blockId.split('_')[0] == request.auth.uid;
+      allow delete: if request.auth != null && 
+        blockId.split('_')[0] == request.auth.uid;
+      allow update: if false;
+    }
+    
+    // Challenges collection - For challenges
+    match /challenges/{challengeId} {
+      allow read: if true;
+      allow create, update, delete: if request.auth != null && 
+        (request.auth.token.admin == true || request.auth.uid == resource.data.createdBy);
+    }
+    
+    // Challenge submissions collection - For challenge submissions
+    match /challenge_submissions/{submissionId} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null && 
+        (request.auth.uid == resource.data.userId || request.auth.uid == resource.data.reviewedBy);
+    }
+    
+    // Chats collection - For messaging
+    match /chats/{chatId} {
+      allow read: if request.auth != null && request.auth.uid in resource.data.participants;
+      allow create: if request.auth != null && 
+        request.auth.uid in request.resource.data.participants;
+      allow update: if request.auth != null && request.auth.uid in resource.data.participants;
+      allow delete: if request.auth != null && 
+        (request.auth.uid in resource.data.participants || 
+         request.auth.token.admin == true);
+      
+      // Messages subcollection - For chat messages
+      match /messages/{messageId} {
+        allow read: if request.auth != null && 
+          request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+        allow create: if request.auth != null && 
+          request.auth.uid == request.resource.data.senderId &&
+          request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+        allow update: if request.auth != null && 
+          request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+        allow delete: if request.auth != null && 
+          (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants ||
+           request.auth.token.admin == true);
+      }
+    }
+    
+    // Game scores collection - For game scores
+    match /game_scores/{scoreId} {
+      allow read, write: if request.auth != null && request.auth.uid == resource.data.userId;
+    }
+    
+    // Notifications collection - For user notifications
+    match /notifications/{notificationId} {
+      allow read: if request.auth != null && 
+        request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null && 
+        request.auth.uid == request.resource.data.senderId;
+      allow update: if request.auth != null && 
+        request.auth.uid == resource.data.userId;
+      allow delete: if request.auth != null && 
+        request.auth.uid == resource.data.userId;
+    }
+    
+    // === SWIPE MATCH GAME COLLECTIONS ===
+    
+    // Trivia Questions collection - For ORV trivia questions
+    match /triviaQuestions/{questionId} {
+      // Anyone can read active questions
+      allow read: if resource.data.isActive == true;
+      // Only authenticated users can create questions
+      allow create: if request.auth != null;
+      // Only question creators or admins can update
+      allow update: if request.auth != null && 
+        (request.auth.uid == resource.data.createdBy || request.auth.token.admin == true);
+      // Only question creators or admins can delete
+      allow delete: if request.auth != null && 
+        (request.auth.uid == resource.data.createdBy || request.auth.token.admin == true);
+    }
+    
+    // Swipe Match Sessions collection - For game sessions
+    match /swipeMatchSessions/{sessionId} {
+      // Users can only read their own sessions
+      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
+      // Authenticated users can create sessions for themselves
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      // Users can only update their own sessions
+      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
+      // Users can only delete their own sessions
+      allow delete: if request.auth != null && request.auth.uid == resource.data.userId;
+    }
+    
+    // Daily Swipe Stats collection - For daily participation tracking
+    match /dailySwipeStats/{statsId} {
+      // Users can only read their own stats
+      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
+      // System can create stats for users (allow any authenticated user to create)
+      allow create: if request.auth != null;
+      // Users can only update their own stats
+      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
+      // Users can only delete their own stats
+      allow delete: if request.auth != null && request.auth.uid == resource.data.userId;
+    }
+    
+    // Swipe Match Settings collection - For game configuration
+    match /swipeMatchSettings/{settingsId} {
+      // Anyone can read settings
+      allow read: if true;
+      // Only admins can update settings
+      allow create, update, delete: if request.auth != null && request.auth.token.admin == true;
+    }
+    
+    // === LEVEL SYSTEM COLLECTIONS ===
+    
+    // User Levels collection - For user level tracking
+    match /userLevels/{userId} {
+      // Users can read their own level data
+      allow read: if request.auth != null && request.auth.uid == userId;
+      // System can create level data
+      allow create: if request.auth != null;
+      // Users can update their own level data (for points updates)
+      allow update: if request.auth != null && request.auth.uid == userId;
+      // Users can delete their own level data
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Daily Stats collection - For daily user statistics (general)
+    match /dailyStats/{statsId} {
+      // Users can only read their own stats
+      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
+      // System can create stats for users
+      allow create: if request.auth != null;
+      // Users can only update their own stats
+      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
+      // Users can only delete their own stats
+      allow delete: if request.auth != null && request.auth.uid == resource.data.userId;
+    }
+  }
+}

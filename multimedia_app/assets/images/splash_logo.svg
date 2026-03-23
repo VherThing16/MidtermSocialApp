@@ -1,0 +1,7 @@
+<!-- Simple StarStream splash logo placeholder -->
+<svg width="120" height="120" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="60" cy="60" r="50" fill="#6A1B9A"/>
+  <path d="M60 25 L60 45 M45 35 L75 35 M60 45 L45 55 L75 55" stroke="white" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="45" cy="35" r="3" fill="white"/>
+  <circle cx="75" cy="35" r="3" fill="white"/>
+</svg>

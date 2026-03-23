@@ -1,0 +1,35 @@
+{
+    "name": "StarStream",
+    "short_name": "StarStream",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#6A1B9A",
+    "theme_color": "#6A1B9A",
+    "description": "StarStream - Create. Share. Inspire. A creative social platform for content creators.",
+    "orientation": "portrait-primary",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

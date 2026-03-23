@@ -1,0 +1,116 @@
+# Firebase Deployment Instructions
+
+## 📋 Overview
+This file contains all the necessary Firebase Security Rules and Firestore indexes for the StarStream app.
+
+## 🚀 Deployment Steps
+
+### 1. Deploy Firestore Security Rules
+```bash
+firebase deploy --only firestore:rules
+```
+
+### 2. Deploy Firestore Indexes
+```bash
+firebase deploy --only firestore:indexes
+```
+
+### 3. Deploy Both at Once
+```bash
+firebase deploy --only firestore
+```
+
+## 📁 Files to Copy From
+
+### Firestore Rules
+- **File**: `firestore_rules_complete.txt`
+- **Copy to**: `firestore.rules` (in your Firebase project root)
+
+### Firestore Indexes
+- **File**: `firestore_indexes_complete.txt`
+- **Copy to**: `firestore.indexes.json` (in your Firebase project root)
+
+## 🔧 Key Collections & Rules
+
+### Core Collections
+- **users**: User profiles and authentication data
+- **posts**: User posts with engagement tracking
+- **likes**: Post likes (userId_postId format)
+- **comments**: Post comments
+- **challenges**: Challenge system
+- **notifications**: User notifications
+
+### Game Collections
+- **swipeMatchSessions**: Game session data
+- **dailySwipeStats**: Daily participation stats
+- **triviaQuestions**: ORV trivia questions
+- **userLevels**: User level and points tracking
+
+### Social Features
+- **chats**: Direct messaging
+- **follows**: User following system
+- **saved_posts**: Bookmarked posts
+
+## 🛡️ Security Features
+
+### Moderator Restrictions
+- Moderators cannot like, save, or follow users
+- Special access to reports and admin functions
+- UID-based moderator verification
+
+### User Privacy
+- Users can only access their own data
+- Follow relationships are mutual
+- Chat access limited to participants
+
+### Data Integrity
+- Like ID format: userId_postId
+- Follow ID format: followerId_followingId
+- Block ID format: blockerId_blockedId
+
+## 📊 Index Requirements
+
+### Performance Indexes
+- Posts by user and deletion status
+- Likes by user and post
+- Comments by post and timestamp
+- Challenge queries
+- Game session tracking
+- Daily statistics
+
+### Query Optimization
+- All common query patterns are indexed
+- Compound indexes for complex filters
+- Descending order for timeline queries
+
+## ⚠️ Important Notes
+
+1. **Replace Moderator UID**: Update 'XFBrAaKC7wkumdJ3qv327.0.0.1.64277' with your actual moderator UID
+2. **Test Thoroughly**: Deploy to staging first if possible
+3. **Monitor Logs**: Check Firebase console for any rule violations
+4. **Backup Current Rules**: Save your existing rules before deployment
+
+## 🔍 Troubleshooting
+
+### Permission Denied Errors
+- Check if user is authenticated
+- Verify UID matching in rules
+- Ensure collection names match exactly
+
+### Index Missing Errors
+- Deploy indexes separately: `firebase deploy --only firestore:indexes`
+- Wait for index creation (can take a few minutes)
+- Check Firebase Console for index status
+
+### Performance Issues
+- Review query patterns
+- Add missing compound indexes
+- Optimize rule complexity
+
+## 📞 Support
+
+If you encounter issues:
+1. Check Firebase Console logs
+2. Verify rule syntax
+3. Test with minimal rules first
+4. Check index deployment status

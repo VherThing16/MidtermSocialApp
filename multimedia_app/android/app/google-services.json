@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "910600111005",
+    "project_id": "star-stream-v2",
+    "storage_bucket": "star-stream-v2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:910600111005:android:5583e57e457eb797d02574",
+        "android_client_info": {
+          "package_name": "com.example.starstream_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBGAF8i5JEAP7uxDGOH8F3cEd0jUTgOvRg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
